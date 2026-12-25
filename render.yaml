@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tombola-webapp
+    runtime: docker
+    plan: free
+    numInstances: 1
+    autoDeploy: false
+    healthCheckPath: /healthz
+    envVars:
+      - key: TOMBOLA_HOST
+        value: 0.0.0.0

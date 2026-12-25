@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tombola — Tabellone &amp; Cartelle</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Banner celebrativo premi -->
+  <div id="prize-toast" class="prize-toast hidden" role="status" aria-live="polite">
+    <div class="prize-toast-icon" id="prize-toast-icon" aria-hidden="true">★</div>
+    <div class="prize-toast-body">
+      <div class="prize-toast-title" id="prize-toast-title">AMBO!</div>
+      <div class="prize-toast-detail" id="prize-toast-detail"></div>
+    </div>
+  </div>
+
+  <!-- Notifica errori / info -->
+  <div id="status-toast" class="status-toast hidden" role="alert"></div>
+
+  <!-- ============================================================ -->
+  <!-- VISTA 1: SCHERMATA DI ACCESSO (SCELTA RUOLO)                 -->
+  <!-- ============================================================ -->
+  <main id="view-landing" class="view view-landing">
+    <div class="landing-shell">
+      <header class="landing-header">
+        <div class="brand-emblem" aria-hidden="true">90</div>
+        <h1>Tombola Napoletana</h1>
+        <p class="landing-subtitle">
+          Scegli la modalità di accesso: gestisci il <strong>Tabellone</strong> unico con i premi e l'estrazione animata,
+          oppure entra come <strong>Giocatore</strong> per acquistare la tua cartella.
+        </p>
+        <div class="room-pill" id="landing-room-pill">
+          <span class="dot dot-live"></span>
+          <span id="landing-room-summary">Connessione al tavolo in corso...</span>
+        </div>
+      </header>
+
+      <section class="access-grid" aria-label="Tipologie di accesso">
+        <!-- Accesso Tabellone -->
+        <article class="access-card access-card-board">
+          <div class="access-card-top">
+            <span class="role-chip role-chip-board">Ruolo Banditore</span>
+            <span id="board-availability-badge" class="availability-badge available">
+              ● Disponibile
+            </span>
+          </div>
+          <h2>Tabellone &amp; Premi</h2>
+          <p class="access-desc">
+            Estrai i numeri da 1 a 90 con animazione del panariello, regola la velocità di esecuzione,
+            segui i 90 numeri sul tabellone e monitora l'assegnazione dei premi in tempo reale.
+          </p>
+          <ul class="feature-list">
+            <li>Al massimo <strong>1 tabellone</strong> attivo contemporaneamente</li>
+            <li>Animazione di estrazione con velocità regolabile e auto-play</li>
+            <li>Premi automatici: Ambo, Terno, Quaterna, Cinquina e Tombola</li>
+          </ul>
+          <form id="form-claim-board" class="access-form">
+            <label for="input-board-name">Nome Banditore</label>
+            <input
+              id="input-board-name"
+              type="text"
+              maxlength="30"
+              value="Banditore"
+              placeholder="Es. Nonno Antonio"
+              autocomplete="off"
+            />
+            <button id="btn-claim-board" type="submit" class="btn btn-gold btn-lg">
+              Apri Tabellone
+            </button>
+            <p id="board-locked-note" class="locked-note hidden"></p>
+          </form>
+        </article>
+
+        <!-- Accesso Giocatore -->
+        <article class="access-card access-card-player">
+          <div class="access-card-top">
+            <span class="role-chip role-chip-player">Ruolo Giocatore</span>
+            <span id="players-count-badge" class="availability-badge info">
+              0 giocatori in sala
+            </span>
+          </div>
+          <h2>Cartella Giocatore</h2>
+          <p class="access-desc">
+            Entra in partita dal tuo dispositivo, scegli e acquista la tua cartella della Tombola
+            e segui in diretta ogni numero estratto e i premi vinti.
+          </p>
+          <ul class="feature-list">
+            <li>Cartella autentica 3×9 (15 numeri) con anteprima e cambio rapido</li>
+            <li>Limite attuale: <strong>1 cartella</strong> per giocatore</li>
+            <li>Segnalini manuali oppure evidenziazione automatica</li>
+          </ul>
+          <form id="form-join-player" class="access-form">
+            <label for="input-player-name">Il tuo nome</label>
+            <input
+              id="input-player-name"
+              type="text"
+              maxlength="28"
+              placeholder="Es. Giulia, Marco..."
+              required
+              autocomplete="off"
+            />
+            <button id="btn-join-player" type="submit" class="btn btn-crimson btn-lg">
+              Entra e Scegli Cartella
+            </button>
+          </form>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================================================ -->
+  <!-- VISTA 2: TABELLONE (BANDITORE — MAX 1 ATTIVO)                -->
+  <!-- ============================================================ -->
+  <section id="view-board" class="view hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo">90</div>
+        <div>
+          <div class="topbar-title">Tabellone Tombola</div>
+          <div class="topbar-sub">
+            <span class="dot dot-live" id="board-conn-dot"></span>
+            <span id="board-holder-label">Banditore</span>
+            <span class="sep">•</span>
+            <span id="board-game-label">Partita #1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-board-sound" class="btn btn-ghost btn-sm" type="button" title="Attiva/Disattiva effetti sonori">
+          Suoni: ON
+        </button>
+        <button id="btn-board-voice" class="btn btn-ghost btn-sm" type="button" title="Attiva/Disattiva lettura vocale dei numeri">
+          Voce: OFF
+        </button>
+        <button id="btn-board-reset" class="btn btn-outline-gold btn-sm" type="button">
+          ↻ Nuova Partita
+        </button>
+        <button id="btn-board-release" class="btn btn-danger-ghost btn-sm" type="button">
+          Rilascia Tabellone
+        </button>
+      </div>
+    </header>
+
+    <div class="board-layout">
+      <!-- Colonna principale: Estrattore + Griglia 1-90 -->
+      <div class="board-main">
+        <!-- Estrattore Animato -->
+        <section class="panel extractor-panel" aria-label="Estrattore numeri">
+          <div class="extractor-stage">
+            <div class="panariello-wrap">
+              <canvas id="board-drum-canvas" width="180" height="180"></canvas>
+              <div class="panariello-caption" id="board-drum-caption">Pronto ad estrarre</div>
+            </div>
+
+            <div class="reveal-center">
+              <div class="reveal-label" id="board-reveal-label">NUMERO ESTRATTO</div>
+              <div id="board-ball" class="drawn-ball idle">
+                <span id="board-ball-num">--</span>
+              </div>
+              <div id="board-smorfia" class="smorfia-text">
+                Premi «Estrai Numero» o Barra Spaziatrice per iniziare
+              </div>
+              <div class="draw-counters">
+                <span>Estratti: <strong id="board-drawn-count">0</strong> / 90</span>
+                <span class="sep">•</span>
+                <span>Rimasti: <strong id="board-remaining-count">90</strong></span>
+              </div>
+              <div id="board-timer-box" class="next-timer-box manual" aria-live="polite">
+                <div class="next-timer-row">
+                  <span class="next-timer-label" id="board-timer-label">Prossima estrazione</span>
+                  <span class="next-timer-value" id="board-timer-value">Manuale</span>
+                </div>
+                <div class="next-timer-track">
+                  <div class="next-timer-fill" id="board-timer-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="extractor-actions">
+              <button id="btn-draw-number" class="btn btn-gold btn-xl" type="button">
+                Estrai Numero
+              </button>
+              <button id="btn-toggle-auto" class="btn btn-outline-light btn-md" type="button">
+                ▶ Auto-Estrazione
+              </button>
+              <div class="recent-strip-wrap">
+                <div class="recent-strip-label">Ultimi estratti</div>
+                <div id="board-recent-strip" class="recent-strip">
+                  <span class="recent-empty">Nessun numero</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controlli Velocità di Esecuzione -->
+          <div class="speed-bar">
+            <div class="speed-presets-group">
+              <span class="speed-title">Velocità di esecuzione:</span>
+              <div class="segmented" id="speed-preset-buttons" role="group" aria-label="Velocità di esecuzione">
+                <button type="button" data-speed="lenta">Lenta</button>
+                <button type="button" data-speed="normale" class="active">Normale</button>
+                <button type="button" data-speed="veloce">Veloce</button>
+                <button type="button" data-speed="istantanea">Istantanea</button>
+              </div>
+            </div>
+
+            <div class="speed-sliders-group">
+              <label class="slider-control">
+                <span>Animazione: <strong id="lbl-anim-ms">1.4s</strong></span>
+                <input id="slider-anim-ms" type="range" min="200" max="3500" step="50" value="1400" />
+              </label>
+              <label class="slider-control">
+                <span>Intervallo auto: <strong id="lbl-auto-ms">4.0s</strong></span>
+                <input id="slider-auto-ms" type="range" min="1000" max="10000" step="100" value="4000" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Griglia Tabellone 1-90 divisa nelle 6 cartelle tradizionali -->
+        <section class="panel board-grid-panel" aria-label="Tabellone da 1 a 90">
+          <div class="panel-header">
+            <h3>Tabellone 1 – 90</h3>
+            <span class="panel-hint">Suddiviso nelle 6 cartelle classiche napoletane</span>
+          </div>
+          <div id="tombola-board-grid" class="tombola-board-grid"></div>
+        </section>
+      </div>
+
+      <!-- Sidebar destra: Premi + Giocatori -->
+      <aside class="board-sidebar">
+        <!-- Pannello Premi -->
+        <section class="panel prizes-panel" aria-label="Premi in palio">
+          <div class="panel-header">
+            <h3>★ Premi</h3>
+            <span class="pool-pill" id="board-prize-pool">Montepremi: € 0,00</span>
+          </div>
+
+          <div class="prize-config-row">
+            <label class="mini-input">
+              <span>Costo cartella (€)</span>
+              <input id="input-card-price" type="number" min="0" max="500" step="0.5" value="2.00" />
+            </label>
+            <label class="mini-toggle" title="Se attivo, anche le 6 cartelle del Tabellone concorrono ai premi">
+              <input id="toggle-board-participates" type="checkbox" />
+              <span>Tabellone gioca</span>
+            </label>
+          </div>
+
+          <div id="board-prizes-list" class="prizes-list"></div>
+        </section>
+
+        <!-- Pannello Giocatori Connessi -->
+        <section class="panel players-panel" aria-label="Giocatori connessi">
+          <div class="panel-header">
+            <h3>Giocatori</h3>
+            <span class="count-pill" id="board-players-summary">0 cartelle</span>
+          </div>
+          <ul id="board-players-list" class="players-list">
+            <li class="empty-item">In attesa di giocatori...</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- VISTA 3: GIOCATORE (CARTELLA)                                -->
+  <!-- ============================================================ -->
+  <section id="view-player" class="view hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo player-logo">15</div>
+        <div>
+          <div class="topbar-title" id="player-name-heading">Giocatore</div>
+          <div class="topbar-sub">
+            <span class="dot dot-live" id="player-conn-dot"></span>
+            <span id="player-game-status">In attesa del tabellone</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-player-history" class="btn btn-ghost btn-sm" type="button">
+          Numeri estratti (<span id="player-drawn-badge">0</span>)
+        </button>
+        <button id="btn-player-sound" class="btn btn-ghost btn-sm" type="button">
+          Suoni: ON
+        </button>
+        <button id="btn-player-leave" class="btn btn-danger-ghost btn-sm" type="button">
+          Esci
+        </button>
+      </div>
+    </header>
+
+    <div class="player-layout">
+      <!-- Fascia Live Estrazione sincronizzata + Timer Prossimo Numero -->
+      <section class="panel player-live-bar" aria-label="Estrazione in diretta">
+        <div class="player-live-left">
+          <canvas id="player-drum-canvas" width="96" height="96"></canvas>
+          <div id="player-ball" class="drawn-ball drawn-ball-sm idle">
+            <span id="player-ball-num">--</span>
+          </div>
+          <div class="player-live-info">
+            <div class="reveal-label" id="player-reveal-label">ULTIMO NUMERO ESTRATTO</div>
+            <div id="player-smorfia" class="smorfia-text smorfia-sm">In attesa della prossima estrazione...</div>
+            <div id="player-match-badge" class="match-badge hidden">★ È sulla tua cartella!</div>
+          </div>
+        </div>
+
+        <div id="player-timer-box" class="next-timer-box next-timer-player manual" aria-live="polite">
+          <div class="next-timer-row">
+            <span class="next-timer-label" id="player-timer-label">Prossimo numero</span>
+            <span class="next-timer-value" id="player-timer-value">In attesa del Banditore</span>
+          </div>
+          <div class="next-timer-track">
+            <div class="next-timer-fill" id="player-timer-fill"></div>
+          </div>
+        </div>
+
+        <div class="player-live-right">
+          <div class="recent-strip-label">Ultimi 6 numeri</div>
+          <div id="player-recent-strip" class="recent-strip">
+            <span class="recent-empty">Nessun numero</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista dall'alto del Tabellone 1-90 sempre visibile al Giocatore -->
+      <section class="panel overview-board-panel" aria-label="Tabellone vista dall'alto">
+        <div class="panel-header overview-header">
+          <div>
+            <h3>Tabellone — Vista dall'alto (1–90)</h3>
+            <p class="panel-hint">
+              Panoramica live di tutti i numeri sul tavolo •
+              <strong id="overview-drawn-counter">0 / 90 estratti</strong>
+            </p>
+          </div>
+          <div class="overview-controls">
+            <div class="overview-legend" aria-label="Legenda tabellone">
+              <span class="legend-item"><i class="swatch swatch-drawn"></i>Estratto</span>
+              <span class="legend-item"><i class="swatch swatch-latest"></i>Ultimo</span>
+              <span class="legend-item"><i class="swatch swatch-mine"></i>Sulla tua cartella</span>
+            </div>
+            <button id="btn-toggle-overview" class="btn btn-ghost btn-sm" type="button">
+              Comprimi
+            </button>
+          </div>
+        </div>
+        <div id="player-overview-wrap" class="overview-table-surface">
+          <div id="player-overview-grid" class="overview-board-grid"></div>
+        </div>
+      </section>
+
+      <div class="player-grid">
+        <!-- Area Cartella -->
+        <section class="panel card-stage-panel" aria-label="La tua cartella">
+          <!-- Stato A: Anteprima / Acquisto cartella -->
+          <div id="player-buy-stage">
+            <div class="panel-header">
+              <div>
+                <h3>Scegli la tua Cartella</h3>
+                <p class="panel-hint">
+                  Al momento ogni utente può acquistare al massimo <strong>1 cartella</strong>.
+                  Puoi generarne un'altra prima di confermare l'acquisto.
+                </p>
+              </div>
+              <span class="price-pill" id="player-card-price-pill">Costo: € 2,00</span>
+            </div>
+
+            <div class="tombola-card-frame preview-mode">
+              <div class="tombola-card-header">
+                <span>ANTEPRIMA CARTELLA</span>
+                <span>15 NUMERI • 3×9</span>
+              </div>
+              <div id="player-preview-grid" class="tombola-card-grid"></div>
+            </div>
+
+            <div class="buy-actions">
+              <button id="btn-reroll-card" class="btn btn-outline-light btn-md" type="button">
+                ↻ Cambia Cartella
+              </button>
+              <button id="btn-buy-card" class="btn btn-gold btn-lg" type="button">
+                Acquista questa Cartella
+              </button>
+            </div>
+          </div>
+
+          <!-- Stato B: Cartella acquistata -->
+          <div id="player-owned-stage" class="hidden">
+            <div class="panel-header">
+              <div>
+                <h3 id="owned-card-title">La tua Cartella #1</h3>
+                <p class="panel-hint">
+                  Tocca i numeri estratti per mettere o togliere il segnalino, oppure usa la modalità automatica.
+                </p>
+              </div>
+              <label class="mini-toggle auto-mark-toggle">
+                <input id="toggle-auto-mark" type="checkbox" checked />
+                <span>Segna automaticamente</span>
+              </label>
+            </div>
+
+            <div class="tombola-card-frame">
+              <div class="tombola-card-header">
+                <span id="owned-card-serial">CARTELLA #1</span>
+                <span id="owned-card-total-progress">0 / 15 estratti</span>
+              </div>
+              <div id="player-owned-grid" class="tombola-card-grid"></div>
+              <div class="row-progress-bar" id="player-row-progress"></div>
+            </div>
+
+            <div class="card-limit-footer">
+              <span class="limit-badge">✓ 1 / 1 cartella acquistata</span>
+              <button type="button" class="btn btn-disabled btn-sm" disabled title="Al momento il limite è di 1 cartella per utente">
+                + Acquista altra cartella (limite: 1)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Premi visibili al giocatore -->
+        <aside class="panel prizes-panel" aria-label="Stato dei premi">
+          <div class="panel-header">
+            <h3>★ Premi</h3>
+            <span class="pool-pill" id="player-prize-pool">Montepremi: € 0,00</span>
+          </div>
+          <div id="player-prizes-list" class="prizes-list"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modale Nuova Partita (Tabellone) -->
+  <div id="modal-reset" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
+    <div class="modal-backdrop" data-close-modal="modal-reset"></div>
+    <div class="modal-card">
+      <h3 id="modal-reset-title">Avvia una Nuova Partita</h3>
+      <p>Tutti i numeri estratti e i premi verranno azzerati.</p>
+      <label class="modal-checkbox">
+        <input id="chk-reset-clear-cards" type="checkbox" checked />
+        <span>Azzera anche le cartelle dei giocatori (permetti di sceglierne una nuova)</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-modal="modal-reset">Annulla</button>
+        <button id="btn-confirm-reset" type="button" class="btn btn-gold">Conferma Nuova Partita</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Storico Numeri Estratti (Giocatore) -->
+  <div id="modal-history" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-history-title">
+    <div class="modal-backdrop" data-close-modal="modal-history"></div>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header-row">
+        <h3 id="modal-history-title">Tabellone Numeri Estratti</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-history">✕ Chiudi</button>
+      </div>
+      <div id="modal-history-grid" class="mini-board-grid"></div>
+    </div>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
